@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Soft pink & cream vertical stripes (inspired by reference) ─── */
+.striped-bg {
+  background-color: #FFFBF7;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #FFFBF7 0px,
+    #FFFBF7 28px,
+    #FBE3EC 28px,
+    #FBE3EC 56px
+  );
+}
+
+/* ─── Animations ─── */
+@keyframes slide-up {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.25s ease-out;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+/* ─── Scrollbar styling ─── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #F3BFCF;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #D6688E;
+}
+
+/* ─── Selection ─── */
+::selection {
+  background: #F8D4E2;
+  color: #2E3440;
+}
+
+/* ─── Global ─── */
+body {
+  margin: 0;
+  background-color: #FFFBF7;
+  color: #2E3440;
+}
+
+* {
+  box-sizing: border-box;
+}

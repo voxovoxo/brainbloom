@@ -1,0 +1,62 @@
+# Brain Bloom 🌷
+
+**A little pink corner of the internet where all your random thoughts live until you turn them into something real.**
+
+## Quick Start
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+```
+
+## Supabase Setup
+
+Brain Bloom uses Supabase for data persistence. Without it, the app falls back to localStorage.
+
+### 1. Create a Supabase project
+
+Go to [supabase.com](https://supabase.com) and create a free project.
+
+### 2. Run the database setup
+
+Open the **SQL Editor** in your Supabase dashboard and run the contents of `supabase-setup.sql`.
+
+### 3. Configure environment variables
+
+Copy `.env.example` to `.env` and fill in your credentials:
+
+```env
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key-here
+```
+
+You can find these in **Settings > API** in your Supabase dashboard.
+
+### 4. Enable Auth (optional)
+
+If you want user authentication, enable Email auth in **Authentication > Providers**.
+
+> **Note:** The app works without Supabase using localStorage, but data won't persist across browsers or devices.
+
+## Features
+
+- 🌸 Whimsical pink gingham scrapbook aesthetic
+- ✨ Capture ideas in seconds
+- 🎨 Drag and reposition notes on a canvas
+- 🏷 Categorize and prioritize ideas
+- 📊 Track idea status (Inbox → Exploring → In Progress → Done)
+- 📦 Archive completed and parked ideas
+- 🎲 Random idea resurfacing
+- 🔍 Search and filter
+- 📝 Full idea history timeline
+- 💾 Persistent storage with Supabase
+
+## Tech Stack
+
+- React 18 + TypeScript
+- Vite
+- Tailwind CSS
+- Supabase (database + auth)

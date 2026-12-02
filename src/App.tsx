@@ -12,6 +12,7 @@ export default function App() {
   const {
     ideas,
     loading,
+    error,
     toast,
     setToast,
     createIdea,
@@ -19,6 +20,7 @@ export default function App() {
     completeIdea,
     deleteIdea,
     showToast,
+    supabaseConfigured,
   } = useIdeas();
 
   const [activeTab, setActiveTab] = useState<'active' | 'completed'>('active');
@@ -49,6 +51,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col striped-bg">
+      {!supabaseConfigured && (
+        <div className="bg-[#FFF0B8] px-4 py-1.5 text-center border-b border-[#F2C6D6]">
+          <p className="font-sans text-xs text-[#2E3440]">
+            Supabase env vars missing (`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`) — saving to localStorage only.
+          </p>
+        </div>
+      )}
+      {error && (
+        <div className="bg-red-100 px-4 py-1.5 text-center border-b border-red-200">
+          <p className="font-sans text-xs text-red-700">Database error: {error}</p>
+        </div>
+      )}
       <Navbar
         activeTab={activeTab}
         onTabChange={setActiveTab}

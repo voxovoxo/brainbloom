@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/archiveview.tsx","./src/components/deletemodal.tsx","./src/components/ideamodal.tsx","./src/components/ideanote.tsx","./src/components/navbar.tsx","./src/components/toast.tsx","./src/hooks/useideas.ts","./src/lib/supabase.ts","./src/types/index.ts","./src/utils/helpers.ts"],"version":"5.9.3"}

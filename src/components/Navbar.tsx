@@ -6,8 +6,6 @@ interface Props {
   onAddIdea: () => void;
   activeCount: number;
   completedCount: number;
-  userName: string;
-  onSignOut: () => void;
 }
 
 export default function Navbar({
@@ -16,24 +14,10 @@ export default function Navbar({
   onAddIdea,
   activeCount,
   completedCount,
-  userName,
-  onSignOut,
 }: Props) {
   return (
     <header className="w-full pt-8 pb-4 px-6">
       <div className="max-w-2xl mx-auto flex flex-col items-center gap-5">
-        {/* User pill */}
-        <div className="flex items-center gap-2 text-xs font-sans text-[#5C6370] bg-[#FFFDF9]/90 px-3.5 py-1 rounded-full border border-[#F2C6D6]">
-          <span>👤 {userName}</span>
-          <span>·</span>
-          <button
-            onClick={onSignOut}
-            className="text-[#D6688E] hover:text-[#C2557B] font-medium transition-colors"
-          >
-            Log out
-          </button>
-        </div>
-
         {/* Title */}
         <div className="text-center">
           <h1 className="font-hand text-4xl text-[#2E3440] tracking-wide flex items-center justify-center gap-2">

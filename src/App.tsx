@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useAuth } from './hooks/useAuth';
 import { useIdeas } from './hooks/useIdeas';
 import { Idea } from './types';
 import Navbar from './components/Navbar';
@@ -6,12 +7,23 @@ import IdeaNote from './components/IdeaNote';
 import IdeaModal from './components/IdeaModal';
 import DeleteModal from './components/DeleteModal';
 import ArchiveView from './components/ArchiveView';
+import LoginScreen from './components/LoginScreen';
 import Toast from './components/Toast';
 
 export default function App() {
   const {
+    user,
+    loading: authLoading,
+    error: authError,
+    setError: setAuthError,
+    signIn,
+    signUp,
+    signOut,
+  } = useAuth();
+
+  const {
     ideas,
-    loading,
+    loading: ideasLoading,
     error,
     toast,
     setToast,
@@ -21,7 +33,7 @@ export default function App() {
     deleteIdea,
     showToast,
     supabaseConfigured,
-  } = useIdeas();
+  } = useIdeas(user?.id ?? null);
 
   const [activeTab, setActiveTab] = useState<'active' | 'completed'>('active');
   const [showCreate, setShowCreate] = useState(false);
@@ -38,7 +50,7 @@ export default function App() {
     [ideas]
   );
 
-  if (loading) {
+  if (authLoading || (user && ideasLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center striped-bg">
         <div className="bg-[#FFFDF9] px-8 py-6 rounded-2xl border border-[#F2C6D6] shadow-sm text-center">
@@ -46,6 +58,17 @@ export default function App() {
           <p className="font-hand text-xl text-[#2E3440]">Watering your thought garden...</p>
         </div>
       </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onSignIn={signIn}
+        onSignUp={signUp}
+        error={authError}
+        onClearError={() => setAuthError(null)}
+      />
     );
   }
 
@@ -69,6 +92,8 @@ export default function App() {
         onAddIdea={() => setShowCreate(true)}
         activeCount={activeIdeas.length}
         completedCount={completedIdeas.length}
+        userName={user.name}
+        onSignOut={signOut}
       />
 
       {/* Centered, spacious main workspace */}

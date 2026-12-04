@@ -24,7 +24,7 @@ function uuid() {
   });
 }
 
-export function useIdeas() {
+export function useIdeas(userId: string | null) {
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [history, setHistory] = useState<IdeaHistory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,32 +41,31 @@ export function useIdeas() {
   const getSupabaseUserId = useCallback(async (): Promise<string | null> => {
     if (!supabase) return null;
     const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user?.id) return session.user.id;
-    const { data, error: authErr } = await supabase.auth.signInAnonymously();
-    if (authErr || !data.user) {
-      showToast('Enable Anonymous Auth in Supabase (Authentication > Providers) to save ideas.', 'error');
-      return null;
-    }
-    return data.user.id;
-  }, [showToast]);
+    return session?.user?.id || userId || null;
+  }, [userId]);
 
-  // Load ideas
+  // Load ideas for current user
   const fetchIdeas = useCallback(async () => {
+    if (!userId) {
+      setIdeas([]);
+      setHistory([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     if (supabaseConfigured && supabase) {
-      await getSupabaseUserId();
       const { data, error: err } = await supabase.from('ideas').select('*').order('created_at', { ascending: false });
       if (err) { setError(err.message); setLoading(false); return; }
       setIdeas(data || []);
       const { data: hist } = await supabase.from('idea_history').select('*').order('changed_at', { ascending: true });
       setHistory(hist || []);
     } else {
-      setIdeas(loadLocal<Idea[]>(LS_KEY, []));
-      setHistory(loadLocal<IdeaHistory[]>(LS_HISTORY_KEY, []));
+      setIdeas(loadLocal<Idea[]>(LS_KEY, []).filter(i => i.user_id === userId));
+      setHistory(loadLocal<IdeaHistory[]>(LS_HISTORY_KEY, []).filter(h => h.user_id === userId));
     }
     setLoading(false);
-  }, [getSupabaseUserId]);
+  }, [userId]);
 
   useEffect(() => { fetchIdeas(); }, [fetchIdeas]);
 
@@ -113,17 +112,20 @@ export function useIdeas() {
 
   // Create idea
   const createIdea = useCallback(async (form: IdeaFormData) => {
-    let userId = 'local';
+    let uid = userId || 'local';
     if (supabaseConfigured && supabase) {
-      const uid = await getSupabaseUserId();
-      if (!uid) return;
-      userId = uid;
+      const authUid = await getSupabaseUserId();
+      if (!authUid) {
+        showToast('Please log in to save ideas.', 'error');
+        return;
+      }
+      uid = authUid;
     }
 
     const pos = generatePosition(ideas.length);
     const newIdea: Idea = {
       id: uuid(),
-      user_id: userId,
+      user_id: uid,
       title: form.title,
       description: form.description || null,
       category: form.category || 'Uncategorized',
@@ -154,7 +156,7 @@ export function useIdeas() {
         oldStatus: null,
         newStatus: 'Inbox',
         details: { title: newIdea.title, description: newIdea.description },
-        userId,
+        userId: uid,
       },
       history,
     );
@@ -162,7 +164,7 @@ export function useIdeas() {
     setHistory(updatedHistory);
     persistLocal(updatedIdeas, updatedHistory);
     showToast('Spark successfully caught! ✨');
-  }, [ideas, history, addHistory, persistLocal, showToast, getSupabaseUserId]);
+  }, [ideas, history, userId, addHistory, persistLocal, showToast, getSupabaseUserId]);
 
   // Update idea
   const updateIdea = useCallback(async (id: string, updates: Partial<Idea>) => {

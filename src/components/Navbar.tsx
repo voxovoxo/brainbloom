@@ -4,6 +4,7 @@ interface Props {
   activeTab: 'active' | 'completed';
   onTabChange: (tab: 'active' | 'completed') => void;
   onAddIdea: () => void;
+  onLogout: () => void;
   activeCount: number;
   completedCount: number;
 }
@@ -12,11 +13,18 @@ export default function Navbar({
   activeTab,
   onTabChange,
   onAddIdea,
+  onLogout,
   activeCount,
   completedCount,
 }: Props) {
   return (
-    <header className="w-full pt-8 pb-4 px-6">
+    <header className="w-full pt-8 pb-4 px-6 relative">
+      <button
+        onClick={onLogout}
+        className="absolute top-4 right-4 px-3 py-1.5 rounded-full bg-[#FFFDF9] border border-[#F2C6D6] text-[#5C6370] hover:text-[#2E3440] font-sans text-xs shadow-sm"
+      >
+        Log out
+      </button>
       <div className="max-w-2xl mx-auto flex flex-col items-center gap-5">
         {/* Title */}
         <div className="text-center">

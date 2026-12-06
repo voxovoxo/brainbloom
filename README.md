@@ -39,6 +39,12 @@ You can find these in **Settings > API** in your Supabase dashboard.
 
 If you want user authentication, enable Email auth in **Authentication > Providers**.
 
+### 5. Owner login (single user)
+
+The app is locked behind a login for one user (`voxo`). Run `supabase-login-setup.sql` once in the SQL Editor:
+it creates the account (password stored only as a bcrypt hash) and moves all existing ideas/history onto it.
+Then in **Authentication > Providers** (or **Sign In / Providers**) turn **off** Anonymous sign-ins and "Allow new users to sign up".
+
 > **Note:** The app works without Supabase using localStorage, but data won't persist across browsers or devices.
 
 ## Features

@@ -7,8 +7,17 @@ import IdeaModal from './components/IdeaModal';
 import DeleteModal from './components/DeleteModal';
 import ArchiveView from './components/ArchiveView';
 import Toast from './components/Toast';
+import LoginScreen from './components/LoginScreen';
+import { useAuth } from './hooks/useAuth';
 
 export default function App() {
+  const { loggedIn, checking, login, logout } = useAuth();
+  if (checking) return <div className="min-h-screen striped-bg" />;
+  if (!loggedIn) return <LoginScreen onLogin={login} />;
+  return <IdeaBoard onLogout={logout} />;
+}
+
+function IdeaBoard({ onLogout }: { onLogout: () => void }) {
   const {
     ideas,
     loading,
@@ -67,6 +76,7 @@ export default function App() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onAddIdea={() => setShowCreate(true)}
+        onLogout={onLogout}
         activeCount={activeIdeas.length}
         completedCount={completedIdeas.length}
       />

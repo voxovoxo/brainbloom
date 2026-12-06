@@ -42,12 +42,8 @@ export function useIdeas() {
     if (!supabase) return null;
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user?.id) return session.user.id;
-    const { data, error: authErr } = await supabase.auth.signInAnonymously();
-    if (authErr || !data.user) {
-      showToast('Enable Anonymous Auth in Supabase (Authentication > Providers) to save ideas.', 'error');
-      return null;
-    }
-    return data.user.id;
+    showToast('Session expired — please log in again.', 'error');
+    return null;
   }, [showToast]);
 
   // Load ideas

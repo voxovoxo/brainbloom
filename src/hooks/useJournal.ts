@@ -9,6 +9,9 @@ export interface JournalEntry {
   updated_at: string;
 }
 
+// In offline mode this is the journal itself. With Supabase it only holds
+// entries written while the database table was unavailable; they are
+// uploaded and removed from here the next time the table is reachable.
 const LS_KEY = 'brain-bloom-journal';
 
 function loadLocal(): JournalEntry[] {
@@ -20,35 +23,69 @@ function loadLocal(): JournalEntry[] {
 
 const byNewest = (a: JournalEntry, b: JournalEntry) => b.created_at.localeCompare(a.created_at);
 
+/** PostgREST / Postgres codes for "table does not exist" */
+const isMissingTable = (err: { code?: string; message?: string }) =>
+  err.code === 'PGRST205' || err.code === '42P01' || /journal_entries/.test(err.message || '');
+
 export function useJournal() {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tableMissing, setTableMissing] = useState(false);
+  // true = read/write Supabase; false = keep entries in this browser
+  const remote = useRef(supabaseConfigured);
   const userId = useRef('local');
   // Saves run one after another so a slow request can't overwrite newer text
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     (async () => {
-      if (supabaseConfigured && supabase) {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) userId.current = session.user.id;
-        const { data, error: err } = await supabase
-          .from('journal_entries')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (err) setError(err.message);
-        else setEntries(data || []);
-      } else {
+      if (!supabaseConfigured || !supabase) {
         setEntries(loadLocal().sort(byNewest));
+        setLoading(false);
+        return;
       }
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) userId.current = session.user.id;
+
+      const { data, error: err } = await supabase
+        .from('journal_entries')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (err) {
+        // Fall back to this browser so nothing typed is lost
+        remote.current = false;
+        setTableMissing(isMissingTable(err));
+        setError(err.message);
+        setEntries(loadLocal().sort(byNewest));
+        setLoading(false);
+        return;
+      }
+
+      // Upload anything written while the table was unavailable
+      let rows: JournalEntry[] = data || [];
+      const pending = loadLocal();
+      if (pending.length) {
+        const toUpload = pending.map(e => ({ ...e, user_id: userId.current }));
+        const { error: upErr } = await supabase.from('journal_entries').upsert(toUpload);
+        if (upErr) {
+          setError('Could not upload entries saved in this browser: ' + upErr.message);
+        } else {
+          localStorage.removeItem(LS_KEY);
+          const ids = new Set(toUpload.map(e => e.id));
+          rows = [...toUpload, ...rows.filter(r => !ids.has(r.id))].sort(byNewest);
+        }
+      }
+      setEntries(rows);
       setLoading(false);
     })();
   }, []);
 
-  // Offline mode: mirror every change to localStorage
+  // Browser storage mode: mirror every change to localStorage
   useEffect(() => {
-    if (!loading && !supabaseConfigured) localStorage.setItem(LS_KEY, JSON.stringify(entries));
+    if (!loading && !remote.current) localStorage.setItem(LS_KEY, JSON.stringify(entries));
   }, [entries, loading]);
 
   /** Create or update an entry. Resolves to an error message, or null on success. */
@@ -59,7 +96,7 @@ export function useJournal() {
         ? prev.map(e => (e.id === full.id ? full : e))
         : [full, ...prev].sort(byNewest),
     );
-    if (!supabaseConfigured || !supabase) return Promise.resolve(null);
+    if (!remote.current || !supabase) return Promise.resolve(null);
 
     const run = queue.current.then(async () => {
       const { error: err } = await supabase!.from('journal_entries').upsert(full);
@@ -70,7 +107,7 @@ export function useJournal() {
   }, []);
 
   const deleteEntry = useCallback(async (id: string): Promise<string | null> => {
-    if (supabaseConfigured && supabase) {
+    if (remote.current && supabase) {
       await queue.current; // let any pending save for this entry finish first
       const { error: err } = await supabase.from('journal_entries').delete().eq('id', id);
       if (err) return err.message;
@@ -79,5 +116,5 @@ export function useJournal() {
     return null;
   }, []);
 
-  return { entries, loading, error, saveEntry, deleteEntry };
+  return { entries, loading, error, tableMissing, saveEntry, deleteEntry };
 }

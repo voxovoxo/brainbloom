@@ -36,7 +36,7 @@ function dayLabel(iso: string) {
 }
 
 export default function JournalView({ active, onLogout }: Props) {
-  const { entries, loading, error, saveEntry, deleteEntry } = useJournal();
+  const { entries, loading, error, tableMissing, saveEntry, deleteEntry } = useJournal();
 
   const [text, setText] = useState('');
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -51,10 +51,11 @@ export default function JournalView({ active, onLogout }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
 
-  const save = useCallback(async () => {
+  /** Saves the open entry. Resolves to false only if the database rejected it. */
+  const save = useCallback(async (): Promise<boolean> => {
     timer.current = null;
     const content = textRef.current;
-    if (!idRef.current && !content.trim()) { setStatus('idle'); return; }
+    if (!idRef.current && !content.trim()) { setStatus('idle'); return true; }
     const now = new Date().toISOString();
     if (!idRef.current) {
       idRef.current = newId();
@@ -64,10 +65,11 @@ export default function JournalView({ active, onLogout }: Props) {
     setStatus('saving');
     const err = await saveEntry({ id: idRef.current, content, created_at: createdRef.current || now, updated_at: now });
     // Ignore the result if the person kept typing meanwhile; the next save reports
-    if (timer.current) return;
-    if (err) { setStatus('error'); return; }
+    if (timer.current) return true;
+    if (err) { setStatus('error'); return false; }
     setStatus('saved');
     setSavedAt(now);
+    return true;
   }, [saveEntry]);
 
   const flush = useCallback(async () => {
@@ -114,7 +116,23 @@ export default function JournalView({ active, onLogout }: Props) {
     textarea.current?.focus();
   };
 
-  const startNew = async () => { await flush(); load(null); };
+  // "Save reality": save now, file it in the log, and open a fresh page
+  const [sealed, setSealed] = useState(false);
+  const [sealing, setSealing] = useState(false);
+  const sealTimer = useRef<ReturnType<typeof setTimeout>>();
+  const saveReality = async () => {
+    if (!textRef.current.trim() || sealing) return;
+    setSealing(true);
+    if (timer.current) clearTimeout(timer.current);
+    const ok = await save();
+    setSealing(false);
+    if (!ok) return; // keep the text on screen; status shows the error
+    load(null);
+    setSealed(true);
+    clearTimeout(sealTimer.current);
+    sealTimer.current = setTimeout(() => setSealed(false), 4000);
+  };
+  useEffect(() => () => clearTimeout(sealTimer.current), []);
   const openEntry = async (entry: JournalEntry) => {
     await flush();
     load(entries.find(e => e.id === entry.id) ?? entry);
@@ -154,23 +172,26 @@ export default function JournalView({ active, onLogout }: Props) {
   }, [entries]);
 
   const statusText = {
-    idle: currentId ? 'Saved' : 'Starts saving as you type',
+    idle: sealed ? '✨ Saved to your reality' : currentId ? 'Saved' : 'Autosaves as you type',
     typing: 'Writing…',
     saving: 'Saving…',
     saved: savedAt ? `Saved ✓ ${timeOf(savedAt)}` : 'Saved ✓',
     error: 'Not saved, will retry when you type',
   }[status];
 
-  const tableMissing = error && /journal_entries|schema cache|does not exist/i.test(error);
-
   return (
     <div className="min-h-screen flex flex-col striped-bg">
-      {error && (
+      {tableMissing ? (
+        <div className="bg-[#FFF0B8] px-4 py-1.5 text-center border-b border-[#F2C6D6]">
+          <p className="font-sans text-xs text-[#2E3440]">
+            Journal table not set up in Supabase yet (run supabase-journal-setup.sql). Entries are kept safely
+            in this browser and will upload automatically once it exists.
+          </p>
+        </div>
+      ) : error && (
         <div className="bg-red-100 px-4 py-1.5 text-center border-b border-red-200">
           <p className="font-sans text-xs text-red-700">
-            {tableMissing
-              ? 'Journal table not found: run supabase-journal-setup.sql in the Supabase SQL Editor.'
-              : `Database error: ${error}`}
+            Database error: {error}. Entries are being kept in this browser for now.
           </p>
         </div>
       )}
@@ -195,17 +216,9 @@ export default function JournalView({ active, onLogout }: Props) {
         <div className="w-full max-w-xl mx-auto space-y-8">
           {/* Writing page */}
           <section className="bg-[#FFFDF9] rounded-2xl p-6 border border-[#E5DDF8] shadow-[0_6px_24px_rgba(140,120,214,0.10)]">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-hand text-2xl text-[#2E3440]">
-                {currentId ? 'Continue your entry ✍️' : "Today's affirmations ✨"}
-              </h2>
-              <button
-                onClick={startNew}
-                className="px-3 py-1.5 rounded-full border border-[#F2C6D6] text-[#2E3440] font-sans text-xs font-medium hover:bg-[#FBE3EC]/60 transition-colors"
-              >
-                + New entry
-              </button>
-            </div>
+            <h2 className="font-hand text-2xl text-[#2E3440] mb-3">
+              {currentId ? 'Continue your entry ✍️' : "Today's affirmations ✨"}
+            </h2>
 
             <div className="flex flex-wrap gap-2 mb-3">
               {STARTERS.map(s => (
@@ -229,9 +242,20 @@ export default function JournalView({ active, onLogout }: Props) {
               className="w-full resize-y rounded-xl border border-[#F2C6D6] bg-white px-4 py-3 font-hand text-xl leading-relaxed text-[#2E3440] placeholder:text-[#B8AFC9] focus:outline-none focus:ring-2 focus:ring-[#D6688E]/30"
             />
 
-            <p className={`mt-2 text-right font-sans text-xs ${status === 'error' ? 'text-red-600' : 'text-[#5C6370]'}`}>
-              {statusText}
-            </p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className={`font-sans text-xs ${
+                status === 'error' ? 'text-red-600' : sealed && status === 'idle' ? 'text-[#D6688E] font-medium' : 'text-[#5C6370]'
+              }`}>
+                {statusText}
+              </p>
+              <button
+                onClick={saveReality}
+                disabled={!text.trim() || sealing}
+                className="shrink-0 px-6 py-2.5 rounded-full bg-[#D6688E] hover:bg-[#C2557B] disabled:opacity-50 disabled:hover:bg-[#D6688E] text-white font-sans text-sm font-medium transition-colors shadow-sm"
+              >
+                {sealing ? 'Saving…' : 'Save reality ✨'}
+              </button>
+            </div>
           </section>
 
           {/* Entry log */}

@@ -33,3 +33,10 @@ CREATE POLICY "Users can delete their own journal"
 
 CREATE INDEX IF NOT EXISTS idx_journal_entries_user_created
   ON journal_entries(user_id, created_at DESC);
+
+-- Make the API see the new table immediately
+NOTIFY pgrst, 'reload schema';
+
+-- Check: should return one row named journal_entries
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = 'public' AND table_name = 'journal_entries';

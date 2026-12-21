@@ -8,13 +8,39 @@ import DeleteModal from './components/DeleteModal';
 import ArchiveView from './components/ArchiveView';
 import Toast from './components/Toast';
 import LoginScreen from './components/LoginScreen';
+import JournalView from './components/JournalView';
+import ModeSwitch, { AppMode } from './components/ModeSwitch';
 import { useAuth } from './hooks/useAuth';
+
+const MODE_KEY = 'brain-bloom-mode';
 
 export default function App() {
   const { loggedIn, checking, login, logout } = useAuth();
+  const [mode, setMode] = useState<AppMode>(() =>
+    localStorage.getItem(MODE_KEY) === 'journal' ? 'journal' : 'ideas'
+  );
+  const changeMode = (m: AppMode) => {
+    setMode(m);
+    localStorage.setItem(MODE_KEY, m);
+    window.scrollTo({ top: 0 });
+  };
+
   if (checking) return <div className="min-h-screen striped-bg" />;
   if (!loggedIn) return <LoginScreen onLogin={login} />;
-  return <IdeaBoard onLogout={logout} />;
+  return (
+    <div className="relative">
+      <ModeSwitch mode={mode} onChange={changeMode} />
+      {/* Both stay mounted so switching is instant and nothing reloads */}
+      <div hidden={mode !== 'ideas'}>
+        <IdeaBoard onLogout={logout} />
+      </div>
+      <div hidden={mode !== 'journal'}>
+        <JournalView active={mode === 'journal'} onLogout={logout} />
+      </div>
+      {/* Room so the floating phone switch never covers the last item */}
+      <div className="h-16 sm:hidden striped-bg" />
+    </div>
+  );
 }
 
 function IdeaBoard({ onLogout }: { onLogout: () => void }) {

@@ -45,6 +45,12 @@ The app is locked behind a login for one user (`voxo`). Run `supabase-login-setu
 it creates the account (password stored only as a bcrypt hash) and moves all existing ideas/history onto it.
 Then in **Authentication > Providers** (or **Sign In / Providers**) turn **off** Anonymous sign-ins and "Allow new users to sign up".
 
+### 6. Manifesting Journal
+
+Run `supabase-journal-setup.sql` once in the SQL Editor. It creates the `journal_entries` table the
+journal autosaves into. Switch between Ideas and Journal with the pill in the top-left corner
+(bottom of the screen on phones).
+
 > **Note:** The app works without Supabase using localStorage, but data won't persist across browsers or devices.
 
 ## Features
